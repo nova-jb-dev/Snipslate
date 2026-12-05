@@ -1,0 +1,106 @@
+<Window x:Class="SnipSlate.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SnipSlate Settings"
+        Icon="pack://application:,,,/Assets/SnipSlate.ico"
+        Width="540"
+        Height="560"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="#FF111827"
+        Foreground="#FFF9FAFB">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,6,0">
+                <TextBlock Text="Hotkeys" FontSize="15" FontWeight="Bold" Margin="0,0,0,8"/>
+
+                <Border Background="#FF1F2937" CornerRadius="8" Padding="12" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Photo Capture Shortcut" Foreground="#FFD1D5DB" Margin="0,0,0,4"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <CheckBox x:Name="PhotoCtrlCheck" Content="Ctrl" Foreground="White" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <CheckBox x:Name="PhotoShiftCheck" Content="Shift" Foreground="White" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <CheckBox x:Name="PhotoAltCheck" Content="Alt" Foreground="White" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="PhotoKeyCombo" Width="110"/>
+                        </StackPanel>
+
+                        <TextBlock Text="Video Capture Shortcut" Foreground="#FFD1D5DB" Margin="0,0,0,4"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <CheckBox x:Name="VideoCtrlCheck" Content="Ctrl" Foreground="White" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <CheckBox x:Name="VideoShiftCheck" Content="Shift" Foreground="White" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <CheckBox x:Name="VideoAltCheck" Content="Alt" Foreground="White" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="VideoKeyCombo" Width="110"/>
+                        </StackPanel>
+
+                        <TextBlock Text="Overlay Full-Screen Capture Key (press while overlay is active)" Foreground="#FFD1D5DB" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="FullScreenKeyCombo" Width="140" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+
+                        <CheckBox x:Name="EnableScrollCaptureCheck"
+                                  Content="Enable Scroll Capture (when off, photo captures save &amp; open immediately on release)"
+                                  Foreground="#FFE5E7EB"
+                                  Margin="0,0,0,8"/>
+
+                        <CheckBox x:Name="RunAtStartupCheck"
+                                  Content="Launch SnipSlate automatically on Windows startup (in system tray)"
+                                  Foreground="#FFE5E7EB"/>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="Storage &amp; Carousel" FontSize="15" FontWeight="Bold" Margin="0,0,0,8"/>
+                <Border Background="#FF1F2937" CornerRadius="8" Padding="12" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Screenshots Folder" Foreground="#FFD1D5DB" Margin="0,0,0,4"/>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="ScreenshotsDirBox" Padding="6,4" Background="#FF111827" Foreground="White" BorderBrush="#FF374151"/>
+                            <Button Grid.Column="1" Content="Browse..." Margin="8,0,0,0" Padding="12,4" Click="BrowseFolder_Click"/>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Recent Carousel Limit:" Foreground="#FFD1D5DB" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBox x:Name="CarouselLimitBox" Width="60" Padding="6,4" Background="#FF111827" Foreground="White" BorderBrush="#FF374151"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="Video Recording (MP4 / H.264)" FontSize="15" FontWeight="Bold" Margin="0,0,0,8"/>
+                <Border Background="#FF1F2937" CornerRadius="8" Padding="12">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <TextBlock Text="Frame Rate (FPS):" Foreground="#FFD1D5DB" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox x:Name="FpsBox" Width="55" Padding="6,4" Margin="0,0,20,0" Background="#FF111827" Foreground="White" BorderBrush="#FF374151"/>
+                            <TextBlock Text="Quality (CRF 18-30, lower=better):" Foreground="#FFD1D5DB" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox x:Name="CrfBox" Width="55" Padding="6,4" Background="#FF111827" Foreground="White" BorderBrush="#FF374151"/>
+                        </StackPanel>
+
+                        <TextBlock Text="FFmpeg Executable (auto-detected or downloaded)" Foreground="#FFD1D5DB" Margin="0,0,0,4"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="FfmpegPathBox" Padding="6,4" Background="#FF111827" Foreground="White" BorderBrush="#FF374151"/>
+                            <Button Grid.Column="1" Content="Browse" Margin="6,0,0,0" Padding="10,4" Click="BrowseFfmpeg_Click"/>
+                            <Button x:Name="DownloadFfmpegBtn" Grid.Column="2" Content="Auto-Get" Margin="6,0,0,0" Padding="10,4" Click="DownloadFfmpeg_Click" Background="#FF2563EB" Foreground="White" BorderThickness="0"/>
+                        </Grid>
+                        <TextBlock x:Name="FfmpegStatusText" Foreground="#FF9CA3AF" FontSize="11.5" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="Cancel" Width="90" Padding="10,6" Margin="0,0,8,0" Click="Cancel_Click" Background="#FF374151" Foreground="White" BorderThickness="0"/>
+            <Button Content="Save Settings" Width="120" Padding="10,6" Click="Save_Click" Background="#FF059669" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+        </StackPanel>
+    </Grid>
+</Window>

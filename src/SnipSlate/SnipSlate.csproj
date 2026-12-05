@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>SnipSlate</AssemblyName>
+    <RootNamespace>SnipSlate</RootNamespace>
+    <Version>1.0.0</Version>
+    <Authors>SnipSlate Contributors</Authors>
+    <Description>Screen capture, scroll capture, annotation editor, and MP4 recorder for Windows.</Description>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\SnipSlate.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\SnipSlate.ico" />
+  </ItemGroup>
+
+  <!-- Optional: if Assets/ffmpeg.exe exists (e.g., downloaded in CI), embed it for a true single-exe build -->
+  <ItemGroup Condition="Exists('Assets\ffmpeg.exe')">
+    <EmbeddedResource Include="Assets\ffmpeg.exe" LogicalName="SnipSlate.Assets.ffmpeg.exe" />
+  </ItemGroup>
+
+</Project>

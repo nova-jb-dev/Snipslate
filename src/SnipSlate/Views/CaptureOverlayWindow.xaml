@@ -1,0 +1,118 @@
+<Window x:Class="SnipSlate.Views.CaptureOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="False"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        Cursor="Cross">
+    <Grid x:Name="RootGrid">
+        <!-- Frozen desktop snapshot -->
+        <Image x:Name="FrozenScreenImage" Stretch="Fill" />
+
+        <!-- Dimmed backdrop outside selection -->
+        <Path x:Name="DimMaskPath" Fill="#88000000" IsHitTestVisible="False" />
+
+        <!-- Hover window highlight (for right-click snapping preview) -->
+        <Canvas x:Name="OverlayCanvas" Background="Transparent"
+                MouseLeftButtonDown="OverlayCanvas_MouseLeftButtonDown"
+                MouseMove="OverlayCanvas_MouseMove"
+                MouseLeftButtonUp="OverlayCanvas_MouseLeftButtonUp"
+                MouseRightButtonDown="OverlayCanvas_MouseRightButtonDown">
+
+            <Rectangle x:Name="HoverWindowRect"
+                       Visibility="Collapsed"
+                       Stroke="#8038BDF8"
+                       StrokeThickness="2"
+                       StrokeDashArray="4 4"
+                       Fill="#1538BDF8"
+                       IsHitTestVisible="False"/>
+
+            <!-- Selected region checkerboard border -->
+            <Rectangle x:Name="SelectionBorderRect"
+                       Visibility="Collapsed"
+                       StrokeThickness="3"
+                       IsHitTestVisible="False"/>
+
+            <!-- Dimension readout pill -->
+            <Border x:Name="DimensionBadge"
+                    Visibility="Collapsed"
+                    Background="#DD111827"
+                    BorderBrush="#FF4B5563"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="8,3"
+                    IsHitTestVisible="False">
+                <TextBlock x:Name="DimensionText"
+                           Foreground="White"
+                           FontSize="12"
+                           FontFamily="Consolas"
+                           FontWeight="SemiBold"/>
+            </Border>
+
+            <!-- Top hint banner -->
+            <Border x:Name="HintBanner"
+                    Background="#DD111827"
+                    BorderBrush="#FF374151"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="14,7"
+                    Canvas.Top="16">
+                <TextBlock x:Name="HintText"
+                           Foreground="#FFF3F4F6"
+                           FontSize="12.5"
+                           Text="Photo Mode • Drag to select • Right-click window to snap • Press Q for all screens • Esc to cancel"/>
+            </Border>
+
+            <!-- Action toolbar after a region/window is selected -->
+            <Border x:Name="SelectionActionBar"
+                    Visibility="Collapsed"
+                    Background="#EE18181B"
+                    BorderBrush="#FF3F3F46"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="8,6">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="ConfirmCaptureBtn"
+                            Content="Capture (Enter)"
+                            Click="ConfirmCaptureBtn_Click"
+                            Background="#FF2563EB"
+                            Foreground="White"
+                            BorderThickness="0"
+                            Padding="12,5"
+                            Margin="0,0,6,0"
+                            FontWeight="SemiBold"
+                            Cursor="Hand"/>
+                    <Button x:Name="ScrollCaptureBtn"
+                            Content="Scroll Capture"
+                            Click="ScrollCaptureBtn_Click"
+                            Background="#FF059669"
+                            Foreground="White"
+                            BorderThickness="0"
+                            Padding="12,5"
+                            Margin="0,0,6,0"
+                            FontWeight="SemiBold"
+                            Cursor="Hand"/>
+                    <Button x:Name="ReselectBtn"
+                            Content="Reselect"
+                            Click="ReselectBtn_Click"
+                            Background="#FF3F3F46"
+                            Foreground="White"
+                            BorderThickness="0"
+                            Padding="10,5"
+                            Margin="0,0,6,0"
+                            Cursor="Hand"/>
+                    <Button x:Name="CancelBtn"
+                            Content="Cancel (Esc)"
+                            Click="CancelBtn_Click"
+                            Background="#FF27272A"
+                            Foreground="#FFD4D4D8"
+                            BorderThickness="0"
+                            Padding="10,5"
+                            Cursor="Hand"/>
+                </StackPanel>
+            </Border>
+        </Canvas>
+    </Grid>
+</Window>
