@@ -4,10 +4,11 @@ A fast, open-source Windows screen capture, scrolling capture, persistent annota
 
 ## Download
 
-- **Windows Installer (adds Start Menu, Installed Apps & Startup):**  
-  `https://github.com/nova-jb-dev/Snipslate/releases/latest/download/SnipSlate-Setup.exe`
-- **Portable Single `.exe`:**  
-  `https://github.com/nova-jb-dev/Snipslate/releases/latest/download/SnipSlate.exe`
+[![Download SnipSlate Installer](https://img.shields.io/badge/Download_Installer-SnipSlate--Setup.exe-2563EB?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/nova-jb-dev/Snipslate/releases/latest/download/SnipSlate-Setup.exe)
+[![Download Portable EXE](https://img.shields.io/badge/Download_Portable-SnipSlate.exe-1E293B?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/nova-jb-dev/Snipslate/releases/latest/download/SnipSlate.exe)
+
+- **Windows Installer (`SnipSlate-Setup.exe`)** *(Recommended)* — installs per-user (no admin required), adds Start Menu shortcut, registers in **Apps → Installed apps**, and enables Windows Startup.
+- **Portable Single `.exe` (`SnipSlate.exe`)** — run directly with no installation.
 
 ---
 
