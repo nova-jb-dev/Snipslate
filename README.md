@@ -1,8 +1,6 @@
 # SnipSlate
 
-A fast, open-source Windows screen capture, scrolling capture, persistent annotation editor, and MP4 video recorder, built with .NET 8 WPF and packaged as a single standalone `.exe`.
-
-Built with Gemini Hydrogen 4.
+A fast, open-source Windows screen capture, scrolling capture, persistent annotation editor, and MP4 video recorder inspired by Snagit 2018 — built with .NET 8 WPF and packaged as a single standalone `.exe`.
 
 ---
 

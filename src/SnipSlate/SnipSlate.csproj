@@ -10,7 +10,8 @@
     <AssemblyName>SnipSlate</AssemblyName>
     <RootNamespace>SnipSlate</RootNamespace>
     <Version>1.0.0</Version>
-    <Authors>SnipSlate Contributors</Authors>
+    <Authors>nova-jb-dev</Authors>
+    <Copyright>Copyright (c) 2026 nova-jb-dev</Copyright>
     <Description>Screen capture, scroll capture, annotation editor, and MP4 recorder for Windows.</Description>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
