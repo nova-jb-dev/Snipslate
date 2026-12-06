@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="src/SnipSlate/Assets/SnipSlate.png" alt="SnipSlate Icon" width="64" align="absmiddle" />
+</p>
+
 # SnipSlate
 
 A fast, open-source Windows screen capture, scrolling capture, persistent annotation editor, and MP4 video recorder inspired by Snagit 2018 — built with .NET 8 WPF and packaged as both a Windows Installer (`SnipSlate-Setup.exe`) and a portable standalone `.exe`.

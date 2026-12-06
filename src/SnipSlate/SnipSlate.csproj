@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\SnipSlate.ico" />
+    <Resource Include="Assets\SnipSlate.png" />
   </ItemGroup>
 
   <!-- Optional: if Assets/ffmpeg.exe exists (e.g., downloaded in CI), embed it for a true single-exe build -->
