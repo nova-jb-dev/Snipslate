@@ -1,6 +1,13 @@
 # SnipSlate
 
-A fast, open-source Windows screen capture, scrolling capture, persistent annotation editor, and MP4 video recorder inspired by Snagit 2018 — built with .NET 8 WPF and packaged as a single standalone `.exe`.
+A fast, open-source Windows screen capture, scrolling capture, persistent annotation editor, and MP4 video recorder inspired by Snagit 2018 — built with .NET 8 WPF and packaged as both a Windows Installer (`SnipSlate-Setup.exe`) and a portable standalone `.exe`.
+
+## Download
+
+- **Windows Installer (adds Start Menu, Installed Apps & Startup):**  
+  `https://github.com/nova-jb-dev/Snipslate/releases/latest/download/SnipSlate-Setup.exe`
+- **Portable Single `.exe`:**  
+  `https://github.com/nova-jb-dev/Snipslate/releases/latest/download/SnipSlate.exe`
 
 ---
 
