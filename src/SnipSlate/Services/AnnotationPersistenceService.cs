@@ -91,6 +91,12 @@ public sealed class AnnotationPersistenceService
         }
     }
 
+    public void SaveOriginalBackup(string imageFilePath, System.Windows.Media.Imaging.BitmapSource bitmap)
+    {
+        var backupPath = GetOriginalBackupPath(imageFilePath);
+        Helpers.ImageHelpers.SaveBitmapSourceAsPng(bitmap, backupPath);
+    }
+
     public void SaveAnnotations(string imageFilePath, List<AnnotationItemDto> items, long renderedFileSizeBytes)
     {
         var jsonPath = GetAnnotationJsonPath(imageFilePath);

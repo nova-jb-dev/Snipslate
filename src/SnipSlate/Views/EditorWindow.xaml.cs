@@ -58,13 +58,15 @@ public partial class EditorWindow : Window
 
     private string? _currentFilePath;
     private MediaKind? _currentKind;
-    private BitmapImage? _loadedBitmap;
+    private BitmapSource? _loadedBitmap;
+    private bool _hasCroppedChanges;
 
     // Annotation state
     private AnnotationToolType _activeTool = AnnotationToolType.Arrow;
     private Color _activeColor = Color.FromRgb(255, 59, 48);
     private double _strokeWidth = 3.0;
     private double _fontSize = 18.0;
+    private bool _fillShapes;
     private bool _isInitializingControls = true;
 
     private bool _isDrawing;
@@ -75,8 +77,31 @@ public partial class EditorWindow : Window
     private Rectangle? _selectionOutlineRect;
     private Point _dragElementStart;
 
-    private readonly Stack<UIElement> _undoStack = new();
-    private readonly Stack<UIElement> _redoStack = new();
+    private enum CropDragHandle
+    {
+        None,
+        Move,
+        TopLeft,
+        Top,
+        TopRight,
+        Right,
+        BottomRight,
+        Bottom,
+        BottomLeft,
+        Left
+    }
+
+    private sealed record CropHistoryEntry(BitmapSource OldBitmap, BitmapSource NewBitmap, int OffsetX, int OffsetY);
+
+    private readonly Stack<object> _undoStack = new();
+    private readonly Stack<object> _redoStack = new();
+
+    // Crop mode state
+    private bool _isCropMode;
+    private Rect _cropRect;
+    private CropDragHandle _activeCropHandle = CropDragHandle.None;
+    private Point _cropDragStart;
+    private Rect _cropStartRect;
 
     // Video player state
     private readonly DispatcherTimer _videoTimer;
@@ -134,6 +159,9 @@ public partial class EditorWindow : Window
         FontSizeSlider.Value = _fontSize;
         FontSizeValueText.Text = ((int)_fontSize).ToString();
 
+        _fillShapes = s.FillShapes;
+        FillShapeToggle.IsChecked = _fillShapes;
+
         SetActiveTool(s.LastTool);
         _isInitializingControls = false;
     }
@@ -157,6 +185,8 @@ public partial class EditorWindow : Window
         if (item is null) return;
 
         PersistCurrentImageState();
+        if (_isCropMode) ExitCropMode(restoreActiveTool: false);
+        _hasCroppedChanges = false;
         StopVideoPlayback();
         _currentFilePath = item.FilePath;
         _currentKind = item.Kind;
@@ -266,6 +296,22 @@ public partial class EditorWindow : Window
     {
         if (Keyboard.FocusedElement is System.Windows.Controls.TextBox) return;
 
+        if (_isCropMode)
+        {
+            if (e.Key == Key.Enter)
+            {
+                ApplyCrop();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Escape)
+            {
+                ExitCropMode();
+                e.Handled = true;
+                return;
+            }
+        }
+
         if (e.Key == Key.C && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
         {
             CopyCurrentImageToClipboard();
@@ -298,6 +344,8 @@ public partial class EditorWindow : Window
         // Hide to tray instead of exiting so global hotkeys stay alive
         e.Cancel = true;
         PersistCurrentImageState();
+        if (_isCropMode) ExitCropMode(restoreActiveTool: false);
+        _hasCroppedChanges = false;
         StopVideoPlayback();
         Hide();
     }
@@ -316,6 +364,7 @@ public partial class EditorWindow : Window
         ToolHighlighter.IsChecked = tool == AnnotationToolType.Highlighter;
         ToolText.IsChecked = tool == AnnotationToolType.Text;
         ToolBlur.IsChecked = tool == AnnotationToolType.Blur;
+        ToolCrop.IsChecked = false;
 
         AnnotationCanvas.Cursor = tool == AnnotationToolType.Select
             ? System.Windows.Input.Cursors.Arrow
@@ -335,7 +384,20 @@ public partial class EditorWindow : Window
         if (sender is FrameworkElement fe && fe.Tag is string tag &&
             Enum.TryParse<AnnotationToolType>(tag, out var tool))
         {
+            if (_isCropMode) ExitCropMode();
             SetActiveTool(tool);
+        }
+    }
+
+    private void FillShapeToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _fillShapes = FillShapeToggle.IsChecked == true;
+        _settings.Current.FillShapes = _fillShapes;
+        _settings.Save();
+
+        if (_selectedElement is Rectangle or Ellipse)
+        {
+            ApplyFillToElement(_selectedElement, _fillShapes);
         }
     }
 
@@ -466,7 +528,7 @@ public partial class EditorWindow : Window
                 {
                     Stroke = brush,
                     StrokeThickness = _strokeWidth,
-                    Fill = Brushes.Transparent
+                    Fill = _fillShapes ? brush : Brushes.Transparent
                 };
                 Canvas.SetLeft(_activeDraftElement, pos.X);
                 Canvas.SetTop(_activeDraftElement, pos.Y);
@@ -477,7 +539,7 @@ public partial class EditorWindow : Window
                 {
                     Stroke = brush,
                     StrokeThickness = _strokeWidth,
-                    Fill = Brushes.Transparent
+                    Fill = _fillShapes ? brush : Brushes.Transparent
                 };
                 Canvas.SetLeft(_activeDraftElement, pos.X);
                 Canvas.SetTop(_activeDraftElement, pos.Y);
@@ -839,6 +901,7 @@ public partial class EditorWindow : Window
                 dto.Top = double.IsNaN(Canvas.GetTop(s)) ? 0 : Canvas.GetTop(s);
                 dto.Width = s.Width;
                 dto.Height = s.Height;
+                dto.IsFilled = _fillShapes;
                 break;
 
             case AnnotationToolType.Pen or AnnotationToolType.Highlighter when fe is Polyline p:
@@ -951,7 +1014,7 @@ public partial class EditorWindow : Window
                 {
                     Stroke = brush,
                     StrokeThickness = safeStroke,
-                    Fill = Brushes.Transparent,
+                    Fill = dto.IsFilled ? brush : Brushes.Transparent,
                     Width = safeW,
                     Height = safeH,
                     Tag = dto
@@ -967,7 +1030,7 @@ public partial class EditorWindow : Window
                 {
                     Stroke = brush,
                     StrokeThickness = safeStroke,
-                    Fill = Brushes.Transparent,
+                    Fill = dto.IsFilled ? brush : Brushes.Transparent,
                     Width = safeW,
                     Height = safeH,
                     Tag = dto
@@ -1054,7 +1117,15 @@ public partial class EditorWindow : Window
         var items = SerializeCanvasAnnotations();
         if (items.Count > 0)
         {
-            _annotations.EnsureOriginalBackupExists(_currentFilePath);
+            if (_hasCroppedChanges)
+            {
+                _annotations.SaveOriginalBackup(_currentFilePath, _loadedBitmap);
+            }
+            else
+            {
+                _annotations.EnsureOriginalBackupExists(_currentFilePath);
+            }
+
             var rtb = RenderAnnotatedBitmap();
             if (rtb is not null)
             {
@@ -1063,10 +1134,17 @@ public partial class EditorWindow : Window
             long fileSize = File.Exists(_currentFilePath) ? new FileInfo(_currentFilePath).Length : 0;
             _annotations.SaveAnnotations(_currentFilePath, items, fileSize);
         }
+        else if (_hasCroppedChanges)
+        {
+            ImageHelpers.SaveBitmapSourceAsPng(_loadedBitmap, _currentFilePath);
+            _annotations.DeleteSidecarFiles(_currentFilePath);
+        }
         else if (_annotations.LoadAnnotations(_currentFilePath) is not null)
         {
             _annotations.ClearAnnotationsAndRestoreOriginal(_currentFilePath);
         }
+
+        _hasCroppedChanges = false;
     }
 
     private void SelectElement(UIElement? el)
@@ -1128,11 +1206,30 @@ public partial class EditorWindow : Window
                 break;
             case Shape shape:
                 shape.Stroke = brush;
+                if (shape is Rectangle or Ellipse &&
+                    shape.Tag is AnnotationItemDto shapeDto &&
+                    shapeDto.IsFilled)
+                {
+                    shape.Fill = brush;
+                }
                 break;
             case System.Windows.Controls.TextBox tb:
                 tb.Foreground = brush;
                 break;
         }
+    }
+
+    private void ApplyFillToElement(UIElement el, bool isFilled)
+    {
+        if (el is not (Rectangle or Ellipse) || el is not Shape shape || shape.Tag is not AnnotationItemDto dto)
+        {
+            return;
+        }
+
+        dto.IsFilled = isFilled;
+        var color = ImageHelpers.ParseHexColor(dto.ColorHex, _activeColor);
+        shape.Fill = isFilled ? new SolidColorBrush(color) : Brushes.Transparent;
+        UpdateSelectionOutline();
     }
 
     private void ApplyStrokeWidthToElement(UIElement el, double width)
@@ -1290,26 +1387,324 @@ public partial class EditorWindow : Window
     private void Undo_Click(object sender, RoutedEventArgs e)
     {
         if (_undoStack.Count == 0) return;
-        var el = _undoStack.Pop();
-        AnnotationCanvas.Children.Remove(el);
-        if (_selectedElement == el) SelectElement(null);
-        _redoStack.Push(el);
+        var entry = _undoStack.Pop();
+        if (entry is UIElement el)
+        {
+            AnnotationCanvas.Children.Remove(el);
+            if (_selectedElement == el) SelectElement(null);
+            _redoStack.Push(el);
+        }
+        else if (entry is CropHistoryEntry crop)
+        {
+            if (_isCropMode) ExitCropMode(restoreActiveTool: false);
+            ApplyBaseBitmap(crop.OldBitmap, crop.OffsetX, crop.OffsetY);
+            _hasCroppedChanges = true;
+            _redoStack.Push(crop);
+        }
     }
 
     private void Redo_Click(object sender, RoutedEventArgs e)
     {
         if (_redoStack.Count == 0) return;
-        var el = _redoStack.Pop();
-        if (!AnnotationCanvas.Children.Contains(el))
+        var entry = _redoStack.Pop();
+        if (entry is UIElement el)
         {
-            AnnotationCanvas.Children.Add(el);
+            if (!AnnotationCanvas.Children.Contains(el))
+            {
+                AnnotationCanvas.Children.Add(el);
+            }
+            _undoStack.Push(el);
         }
-        _undoStack.Push(el);
+        else if (entry is CropHistoryEntry crop)
+        {
+            if (_isCropMode) ExitCropMode(restoreActiveTool: false);
+            ApplyBaseBitmap(crop.NewBitmap, -crop.OffsetX, -crop.OffsetY);
+            _hasCroppedChanges = true;
+            _undoStack.Push(crop);
+        }
     }
 
     private void ClearAnnotations_Click(object sender, RoutedEventArgs e)
     {
         ClearAnnotationCanvas();
+    }
+
+    // --- Interactive Crop ---
+
+    private void ToolCrop_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isCropMode)
+        {
+            ExitCropMode();
+        }
+        else
+        {
+            EnterCropMode();
+        }
+    }
+
+    private void EnterCropMode()
+    {
+        if (_loadedBitmap is null || _currentKind != MediaKind.Image)
+        {
+            ToolCrop.IsChecked = false;
+            return;
+        }
+
+        _isCropMode = true;
+        SelectElement(null);
+
+        ToolSelect.IsChecked = false;
+        ToolArrow.IsChecked = false;
+        ToolRectangle.IsChecked = false;
+        ToolEllipse.IsChecked = false;
+        ToolLine.IsChecked = false;
+        ToolPen.IsChecked = false;
+        ToolHighlighter.IsChecked = false;
+        ToolText.IsChecked = false;
+        ToolBlur.IsChecked = false;
+        ToolCrop.IsChecked = true;
+
+        _cropRect = new Rect(0, 0, _loadedBitmap.PixelWidth, _loadedBitmap.PixelHeight);
+        CropOverlayCanvas.Width = _loadedBitmap.PixelWidth;
+        CropOverlayCanvas.Height = _loadedBitmap.PixelHeight;
+        CropOverlayCanvas.Visibility = Visibility.Visible;
+        CropActionBar.Visibility = Visibility.Visible;
+        RenderCropOverlay();
+    }
+
+    private void ExitCropMode(bool restoreActiveTool = true)
+    {
+        _isCropMode = false;
+        _activeCropHandle = CropDragHandle.None;
+        if (CropOverlayCanvas.IsMouseCaptured) CropOverlayCanvas.ReleaseMouseCapture();
+        CropOverlayCanvas.Visibility = Visibility.Collapsed;
+        CropOverlayCanvas.Children.Clear();
+        CropActionBar.Visibility = Visibility.Collapsed;
+        ToolCrop.IsChecked = false;
+
+        if (restoreActiveTool)
+        {
+            SetActiveTool(_activeTool);
+        }
+    }
+
+    private void RenderCropOverlay()
+    {
+        if (_loadedBitmap is null || !_isCropMode) return;
+        CropOverlayCanvas.Children.Clear();
+
+        double imgW = _loadedBitmap.PixelWidth;
+        double imgH = _loadedBitmap.PixelHeight;
+
+        var fullRect = new RectangleGeometry(new Rect(0, 0, imgW, imgH));
+        var innerRect = new RectangleGeometry(_cropRect);
+        var maskGeo = new CombinedGeometry(GeometryCombineMode.Exclude, fullRect, innerRect);
+        CropOverlayCanvas.Children.Add(new System.Windows.Shapes.Path
+        {
+            Data = maskGeo,
+            Fill = new SolidColorBrush(Color.FromArgb(150, 2, 6, 23)),
+            IsHitTestVisible = false
+        });
+
+        double zoom = Math.Max(0.1, CanvasZoomTransform.ScaleX);
+        double borderThickness = Math.Clamp(2.0 / zoom, 1.0, 8.0);
+        var borderRect = new Rectangle
+        {
+            Width = _cropRect.Width,
+            Height = _cropRect.Height,
+            Stroke = new SolidColorBrush(Color.FromRgb(56, 189, 248)),
+            StrokeThickness = borderThickness,
+            Fill = Brushes.Transparent,
+            IsHitTestVisible = false
+        };
+        Canvas.SetLeft(borderRect, _cropRect.Left);
+        Canvas.SetTop(borderRect, _cropRect.Top);
+        CropOverlayCanvas.Children.Add(borderRect);
+
+        double handleSize = Math.Clamp(12.0 / zoom, 8.0, 44.0);
+        double half = handleSize / 2.0;
+        double stroke = Math.Clamp(1.5 / zoom, 1.0, 6.0);
+
+        AddCropHandle(CropDragHandle.TopLeft, _cropRect.Left - half, _cropRect.Top - half, handleSize, stroke, System.Windows.Input.Cursors.SizeNWSE);
+        AddCropHandle(CropDragHandle.Top, _cropRect.Left + _cropRect.Width / 2.0 - half, _cropRect.Top - half, handleSize, stroke, System.Windows.Input.Cursors.SizeNS);
+        AddCropHandle(CropDragHandle.TopRight, _cropRect.Right - half, _cropRect.Top - half, handleSize, stroke, System.Windows.Input.Cursors.SizeNESW);
+        AddCropHandle(CropDragHandle.Right, _cropRect.Right - half, _cropRect.Top + _cropRect.Height / 2.0 - half, handleSize, stroke, System.Windows.Input.Cursors.SizeWE);
+        AddCropHandle(CropDragHandle.BottomRight, _cropRect.Right - half, _cropRect.Bottom - half, handleSize, stroke, System.Windows.Input.Cursors.SizeNWSE);
+        AddCropHandle(CropDragHandle.Bottom, _cropRect.Left + _cropRect.Width / 2.0 - half, _cropRect.Bottom - half, handleSize, stroke, System.Windows.Input.Cursors.SizeNS);
+        AddCropHandle(CropDragHandle.BottomLeft, _cropRect.Left - half, _cropRect.Bottom - half, handleSize, stroke, System.Windows.Input.Cursors.SizeNESW);
+        AddCropHandle(CropDragHandle.Left, _cropRect.Left - half, _cropRect.Top + _cropRect.Height / 2.0 - half, handleSize, stroke, System.Windows.Input.Cursors.SizeWE);
+
+        int w = Math.Max(1, (int)Math.Round(_cropRect.Width));
+        int h = Math.Max(1, (int)Math.Round(_cropRect.Height));
+        CropDimensionsText.Text = $"Crop: {w} × {h} px";
+    }
+
+    private void AddCropHandle(CropDragHandle handle, double left, double top, double size, double stroke, System.Windows.Input.Cursor cursor)
+    {
+        var rect = new Rectangle
+        {
+            Width = size,
+            Height = size,
+            Fill = Brushes.White,
+            Stroke = new SolidColorBrush(Color.FromRgb(2, 132, 199)),
+            StrokeThickness = stroke,
+            Cursor = cursor,
+            Tag = handle
+        };
+        Canvas.SetLeft(rect, left);
+        Canvas.SetTop(rect, top);
+        CropOverlayCanvas.Children.Add(rect);
+    }
+
+    private void CropOverlayCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_loadedBitmap is null) return;
+        var pos = e.GetPosition(CropOverlayCanvas);
+
+        if (e.ClickCount == 2 && _cropRect.Contains(pos))
+        {
+            ApplyCrop();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.OriginalSource is FrameworkElement fe && fe.Tag is CropDragHandle handle)
+        {
+            _activeCropHandle = handle;
+        }
+        else if (_cropRect.Contains(pos))
+        {
+            _activeCropHandle = CropDragHandle.Move;
+        }
+        else
+        {
+            _activeCropHandle = CropDragHandle.None;
+            return;
+        }
+
+        _cropDragStart = pos;
+        _cropStartRect = _cropRect;
+        CropOverlayCanvas.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void CropOverlayCanvas_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_loadedBitmap is null) return;
+        var pos = e.GetPosition(CropOverlayCanvas);
+
+        if (_activeCropHandle == CropDragHandle.None)
+        {
+            CropOverlayCanvas.Cursor = _cropRect.Contains(pos)
+                ? System.Windows.Input.Cursors.SizeAll
+                : System.Windows.Input.Cursors.Arrow;
+            return;
+        }
+
+        double imgW = _loadedBitmap.PixelWidth;
+        double imgH = _loadedBitmap.PixelHeight;
+        double dx = pos.X - _cropDragStart.X;
+        double dy = pos.Y - _cropDragStart.Y;
+        const double minSize = 10.0;
+
+        if (_activeCropHandle == CropDragHandle.Move)
+        {
+            double newLeft = Math.Clamp(_cropStartRect.Left + dx, 0, Math.Max(0, imgW - _cropStartRect.Width));
+            double newTop = Math.Clamp(_cropStartRect.Top + dy, 0, Math.Max(0, imgH - _cropStartRect.Height));
+            _cropRect = new Rect(newLeft, newTop, _cropStartRect.Width, _cropStartRect.Height);
+            RenderCropOverlay();
+            return;
+        }
+
+        double left = _cropStartRect.Left;
+        double top = _cropStartRect.Top;
+        double right = _cropStartRect.Right;
+        double bottom = _cropStartRect.Bottom;
+
+        if (_activeCropHandle is CropDragHandle.TopLeft or CropDragHandle.Left or CropDragHandle.BottomLeft)
+        {
+            left = Math.Clamp(_cropStartRect.Left + dx, 0, right - minSize);
+        }
+        if (_activeCropHandle is CropDragHandle.TopLeft or CropDragHandle.Top or CropDragHandle.TopRight)
+        {
+            top = Math.Clamp(_cropStartRect.Top + dy, 0, bottom - minSize);
+        }
+        if (_activeCropHandle is CropDragHandle.TopRight or CropDragHandle.Right or CropDragHandle.BottomRight)
+        {
+            right = Math.Clamp(_cropStartRect.Right + dx, left + minSize, imgW);
+        }
+        if (_activeCropHandle is CropDragHandle.BottomLeft or CropDragHandle.Bottom or CropDragHandle.BottomRight)
+        {
+            bottom = Math.Clamp(_cropStartRect.Bottom + dy, top + minSize, imgH);
+        }
+
+        _cropRect = new Rect(left, top, Math.Max(minSize, right - left), Math.Max(minSize, bottom - top));
+        RenderCropOverlay();
+    }
+
+    private void CropOverlayCanvas_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _activeCropHandle = CropDragHandle.None;
+        if (CropOverlayCanvas.IsMouseCaptured) CropOverlayCanvas.ReleaseMouseCapture();
+    }
+
+    private void ApplyCrop_Click(object sender, RoutedEventArgs e) => ApplyCrop();
+
+    private void CancelCrop_Click(object sender, RoutedEventArgs e) => ExitCropMode();
+
+    private void ApplyCrop()
+    {
+        if (_loadedBitmap is null || !_isCropMode) return;
+
+        int x = Math.Clamp((int)Math.Round(_cropRect.X), 0, _loadedBitmap.PixelWidth - 1);
+        int y = Math.Clamp((int)Math.Round(_cropRect.Y), 0, _loadedBitmap.PixelHeight - 1);
+        int w = Math.Clamp((int)Math.Round(_cropRect.Width), 1, _loadedBitmap.PixelWidth - x);
+        int h = Math.Clamp((int)Math.Round(_cropRect.Height), 1, _loadedBitmap.PixelHeight - y);
+
+        if (x == 0 && y == 0 && w == _loadedBitmap.PixelWidth && h == _loadedBitmap.PixelHeight)
+        {
+            ExitCropMode();
+            return;
+        }
+
+        var oldBitmap = _loadedBitmap;
+        var cropped = new CroppedBitmap(oldBitmap, new Int32Rect(x, y, w, h));
+        var materialized = new WriteableBitmap(cropped);
+        materialized.Freeze();
+
+        _undoStack.Push(new CropHistoryEntry(oldBitmap, materialized, x, y));
+        _redoStack.Clear();
+
+        _hasCroppedChanges = true;
+        ExitCropMode();
+        ApplyBaseBitmap(materialized, -x, -y);
+    }
+
+    private void ApplyBaseBitmap(BitmapSource bitmap, int shiftX, int shiftY)
+    {
+        _loadedBitmap = bitmap;
+        BaseImage.Source = _loadedBitmap;
+        AnnotationSurface.Width = _loadedBitmap.PixelWidth;
+        AnnotationSurface.Height = _loadedBitmap.PixelHeight;
+        AnnotationCanvas.Width = _loadedBitmap.PixelWidth;
+        AnnotationCanvas.Height = _loadedBitmap.PixelHeight;
+
+        if (shiftX != 0 || shiftY != 0)
+        {
+            foreach (UIElement child in AnnotationCanvas.Children)
+            {
+                if (child == _selectionOutlineRect) continue;
+                MoveAnnotationElement(child, shiftX, shiftY);
+            }
+        }
+
+        UpdateSelectionOutline();
+        if (!string.IsNullOrWhiteSpace(_currentFilePath))
+        {
+            StatusText.Text = $"{System.IO.Path.GetFileName(_currentFilePath)}  •  {_loadedBitmap.PixelWidth} × {_loadedBitmap.PixelHeight} px";
+        }
+        Dispatcher.InvokeAsync(ZoomToFit, DispatcherPriority.Loaded);
     }
 
     // --- Export / Clipboard / Explorer ---
@@ -1326,6 +1721,12 @@ public partial class EditorWindow : Window
         if (hadSelectionOutline)
         {
             _selectionOutlineRect!.Visibility = Visibility.Collapsed;
+        }
+
+        bool hadCropOverlay = CropOverlayCanvas.Visibility == Visibility.Visible;
+        if (hadCropOverlay)
+        {
+            CropOverlayCanvas.Visibility = Visibility.Collapsed;
         }
 
         try
@@ -1349,6 +1750,10 @@ public partial class EditorWindow : Window
             if (hadSelectionOutline)
             {
                 _selectionOutlineRect!.Visibility = Visibility.Visible;
+            }
+            if (hadCropOverlay)
+            {
+                CropOverlayCanvas.Visibility = Visibility.Visible;
             }
         }
     }
@@ -1430,6 +1835,8 @@ public partial class EditorWindow : Window
         bool isActive = string.Equals(targetPath, _currentFilePath, StringComparison.OrdinalIgnoreCase);
         if (isActive)
         {
+            if (_isCropMode) ExitCropMode(restoreActiveTool: false);
+            _hasCroppedChanges = false;
             StopVideoPlayback();
             _currentFilePath = null;
             _currentKind = null;
@@ -1472,6 +1879,10 @@ public partial class EditorWindow : Window
         CanvasZoomTransform.ScaleX = scale;
         CanvasZoomTransform.ScaleY = scale;
         ZoomLabel.Text = $"{(int)Math.Round(scale * 100)}%";
+        if (_isCropMode)
+        {
+            RenderCropOverlay();
+        }
     }
 
     private void ImageScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)

@@ -63,6 +63,7 @@ public class AppSettings
     public double StrokeWidth { get; set; } = 3.0;
     public double FontSize { get; set; } = 18.0;
     public AnnotationToolType LastTool { get; set; } = AnnotationToolType.Arrow;
+    public bool FillShapes { get; set; } = false;
 
     // Carousel & editor persistence
     public int CarouselLimit { get; set; } = 20;
