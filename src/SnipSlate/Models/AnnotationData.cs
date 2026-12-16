@@ -28,6 +28,8 @@ public sealed class AnnotationItemDto
     public double TranslateX { get; set; }
     public double TranslateY { get; set; }
 
+    public bool IsFilled { get; set; }
+
     public string Text { get; set; } = string.Empty;
     public List<AnnotationPointDto> Points { get; set; } = new();
 }

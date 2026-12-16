@@ -1,5 +1,5 @@
 #define MyAppName "SnipSlate"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "Brackley Dev"
 #define MyAppURL "https://github.com/nova-jb-dev/Snipslate"
 #define MyAppExeName "SnipSlate.exe"
