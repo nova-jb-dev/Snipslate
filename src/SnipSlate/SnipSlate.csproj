@@ -9,7 +9,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>SnipSlate</AssemblyName>
     <RootNamespace>SnipSlate</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Authors>Brackley Dev</Authors>
     <Company>Brackley Dev</Company>
     <Copyright>Copyright (c) 2026 Brackley Dev</Copyright>

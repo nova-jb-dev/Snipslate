@@ -99,6 +99,11 @@ public sealed class AnnotationPersistenceService
 
     public void SaveAnnotations(string imageFilePath, List<AnnotationItemDto> items, long renderedFileSizeBytes)
     {
+        foreach (var item in items)
+        {
+            SanitizeItem(item);
+        }
+
         var jsonPath = GetAnnotationJsonPath(imageFilePath);
         var doc = new AnnotationDocument
         {
@@ -108,6 +113,28 @@ public sealed class AnnotationPersistenceService
         };
         var json = JsonSerializer.Serialize(doc, JsonOptions);
         File.WriteAllText(jsonPath, json);
+    }
+
+    private static void SanitizeItem(AnnotationItemDto item)
+    {
+        if (!double.IsFinite(item.StrokeWidth)) item.StrokeWidth = 3.0;
+        if (!double.IsFinite(item.FontSize)) item.FontSize = 18.0;
+        if (!double.IsFinite(item.X1)) item.X1 = 0;
+        if (!double.IsFinite(item.Y1)) item.Y1 = 0;
+        if (!double.IsFinite(item.X2)) item.X2 = 0;
+        if (!double.IsFinite(item.Y2)) item.Y2 = 0;
+        if (!double.IsFinite(item.Left)) item.Left = 0;
+        if (!double.IsFinite(item.Top)) item.Top = 0;
+        if (!double.IsFinite(item.Width)) item.Width = 0;
+        if (!double.IsFinite(item.Height)) item.Height = 0;
+        if (!double.IsFinite(item.TranslateX)) item.TranslateX = 0;
+        if (!double.IsFinite(item.TranslateY)) item.TranslateY = 0;
+
+        foreach (var pt in item.Points)
+        {
+            if (!double.IsFinite(pt.X)) pt.X = 0;
+            if (!double.IsFinite(pt.Y)) pt.Y = 0;
+        }
     }
 
     public void ClearAnnotationsAndRestoreOriginal(string imageFilePath)

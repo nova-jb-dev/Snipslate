@@ -666,15 +666,16 @@ public partial class EditorWindow : Window
         {
             if (_activeTool == AnnotationToolType.Blur && _activeDraftElement is Rectangle draftRect)
             {
-                var blurRegion = new Rect(
-                    Canvas.GetLeft(draftRect),
-                    Canvas.GetTop(draftRect),
-                    draftRect.Width,
-                    draftRect.Height);
                 AnnotationCanvas.Children.Remove(draftRect);
 
-                if (blurRegion.Width >= 6 && blurRegion.Height >= 6)
+                if (double.IsFinite(draftRect.Width) && double.IsFinite(draftRect.Height) &&
+                    draftRect.Width >= 6 && draftRect.Height >= 6)
                 {
+                    var blurRegion = new Rect(
+                        FiniteOrZero(Canvas.GetLeft(draftRect)),
+                        FiniteOrZero(Canvas.GetTop(draftRect)),
+                        draftRect.Width,
+                        draftRect.Height);
                     var pixelated = CreatePixelatedBlock(blurRegion);
                     if (pixelated is not null)
                     {
@@ -690,6 +691,13 @@ public partial class EditorWindow : Window
                         PushUndo(pixelated);
                     }
                 }
+            }
+            else if (_activeTool is AnnotationToolType.Rectangle or AnnotationToolType.Ellipse &&
+                     _activeDraftElement is Shape draftShape &&
+                     (!double.IsFinite(draftShape.Width) || !double.IsFinite(draftShape.Height) ||
+                      draftShape.Width < 2 || draftShape.Height < 2))
+            {
+                AnnotationCanvas.Children.Remove(draftShape);
             }
             else if (_activeDraftElement is FrameworkElement fe)
             {
@@ -870,6 +878,8 @@ public partial class EditorWindow : Window
 
     private static string ColorToHex(Color c) => $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";
 
+    private static double FiniteOrZero(double value, double fallback = 0) => double.IsFinite(value) ? value : fallback;
+
     private AnnotationItemDto CaptureElementMetadata(FrameworkElement fe, AnnotationToolType tool, Point start, Point end)
     {
         var dto = new AnnotationItemDto
@@ -897,10 +907,10 @@ public partial class EditorWindow : Window
                 break;
 
             case AnnotationToolType.Rectangle or AnnotationToolType.Ellipse when fe is Shape s:
-                dto.Left = double.IsNaN(Canvas.GetLeft(s)) ? 0 : Canvas.GetLeft(s);
-                dto.Top = double.IsNaN(Canvas.GetTop(s)) ? 0 : Canvas.GetTop(s);
-                dto.Width = s.Width;
-                dto.Height = s.Height;
+                dto.Left = FiniteOrZero(Canvas.GetLeft(s));
+                dto.Top = FiniteOrZero(Canvas.GetTop(s));
+                dto.Width = FiniteOrZero(s.Width);
+                dto.Height = FiniteOrZero(s.Height);
                 dto.IsFilled = _fillShapes;
                 break;
 
@@ -942,10 +952,8 @@ public partial class EditorWindow : Window
             }
             else
             {
-                double left = Canvas.GetLeft(fe);
-                double top = Canvas.GetTop(fe);
-                dto.Left = double.IsNaN(left) ? 0 : left;
-                dto.Top = double.IsNaN(top) ? 0 : top;
+                dto.Left = FiniteOrZero(Canvas.GetLeft(fe));
+                dto.Top = FiniteOrZero(Canvas.GetTop(fe));
 
                 if (fe is System.Windows.Controls.TextBox tb)
                 {
@@ -954,8 +962,8 @@ public partial class EditorWindow : Window
                 }
                 else
                 {
-                    dto.Width = fe.Width;
-                    dto.Height = fe.Height;
+                    dto.Width = FiniteOrZero(fe.Width);
+                    dto.Height = FiniteOrZero(fe.Height);
                 }
             }
 
